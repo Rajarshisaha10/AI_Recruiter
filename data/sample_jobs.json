@@ -1,0 +1,17 @@
+[
+  {
+    "title": "Machine Learning Engineer",
+    "description": "We are looking for a Machine Learning Engineer to design, train, and deploy deep learning models. You will work with CNNs and transformer architectures, build data pipelines in Python, and collaborate with the AI/ML team to ship models into production.",
+    "required_skills": ["python", "cnn", "ai/ml", "tensorflow"]
+  },
+  {
+    "title": "Backend Developer",
+    "description": "We need a Backend Developer to build and maintain REST APIs using FastAPI/Flask, design database schemas, and containerize services with Docker. Experience with AWS is a plus.",
+    "required_skills": ["python", "fastapi", "docker", "sql"]
+  },
+  {
+    "title": "Frontend Developer",
+    "description": "Join our product team to build responsive, accessible interfaces in React. You'll collaborate closely with designers and backend engineers to ship polished features.",
+    "required_skills": ["javascript", "react"]
+  }
+]
