@@ -1,4 +1,3 @@
-"""Turns an uploaded resume file (pdf/docx/txt) into plain text."""
 import io
 
 

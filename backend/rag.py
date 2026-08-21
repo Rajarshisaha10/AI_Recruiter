@@ -1,11 +1,3 @@
-"""
-Part 3 - RAG Recruiter
-- Understands resumes & job descriptions in depth (chunked + embedded)
-- Answers questions about candidate-job fit
-- Provides reasoning behind recommendations
-- Stretch: improved retrieval accuracy via hybrid search (embeddings + BM25),
-  conversation memory, and multilingual replies.
-"""
 import re
 import uuid
 import math
@@ -21,9 +13,9 @@ from . import ai, config
 
 RAG_SYSTEM = """You are an experienced technical recruiter's assistant.
 Answer the user's question using ONLY the context passages provided below.
+Keep your responses short, precise, direct, and highly concise (summarize key points in 2-4 sentences, use bullet points only if absolutely necessary, and avoid verbose explanations or generic disclaimers).
 If the context does not contain enough information, say so honestly instead of guessing.
-Always explain your reasoning (why a candidate fits or doesn't fit, citing specific
-skills/experience from the context) rather than giving a bare yes/no.
+Briefly justify your recommendation by citing specific skills/experience from the context.
 Reply in the same language the user's question was written in.
 """
 
@@ -60,15 +52,64 @@ def _cosine(a: List[float], b: List[float]) -> float:
     return dot / (na * nb) if na and nb else 0.0
 
 
+import json
+from pathlib import Path
+
+DATA_DIR = Path(__file__).resolve().parent.parent / "data"
+VECTOR_STORE_FILE = DATA_DIR / "vector_store.json"
+
+
 class VectorStore:
-    """A tiny in-memory hybrid (BM25 + embedding) vector store — no external DB required."""
+    """A hybrid (BM25 + vector embedding) store with automatic disk persistence."""
 
     def __init__(self):
-        self.docs: List[Dict] = []  # {id, document, embedding, metadata}
+        self.docs: List[Dict] = []  # {id, document, text, embedding, metadata}
         self._bm25: Optional[BM25Okapi] = None
         self._tokenized_corpus: List[List[str]] = []
+        self._load_from_disk()
+
+    def _save_to_disk(self):
+        try:
+            DATA_DIR.mkdir(parents=True, exist_ok=True)
+            serializable = [
+                {
+                    "id": d["id"],
+                    "text": d["text"],
+                    "embedding": d["embedding"],
+                    "metadata": d["metadata"],
+                }
+                for d in self.docs
+            ]
+            with open(VECTOR_STORE_FILE, "w", encoding="utf-8") as f:
+                json.dump(serializable, f)
+        except Exception as e:
+            print(f"Error saving vector store to disk: {e}")
+
+    def _load_from_disk(self):
+        if not VECTOR_STORE_FILE.exists():
+            return
+        try:
+            with open(VECTOR_STORE_FILE, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            self.docs = []
+            for item in data:
+                doc = Document(page_content=item["text"], metadata=item.get("metadata", {}))
+                self.docs.append({
+                    "id": item["id"],
+                    "document": doc,
+                    "text": item["text"],
+                    "embedding": item.get("embedding", []),
+                    "metadata": item.get("metadata", {}),
+                })
+            self._rebuild_bm25()
+        except Exception as e:
+            print(f"Error loading vector store from disk: {e}")
 
     def add_document(self, doc_id: str, text: str, metadata: dict) -> None:
+        # Avoid duplicate indexing if parent_id already exists in store
+        if any(d["metadata"].get("parent_id") == doc_id for d in self.docs):
+            return
+
         for i, chunk in enumerate(_chunk_text(text)):
             try:
                 emb = ai.embed(chunk)
@@ -83,6 +124,7 @@ class VectorStore:
                 "metadata": doc.metadata,
             })
         self._rebuild_bm25()
+        self._save_to_disk()
 
     def _rebuild_bm25(self):
         self._tokenized_corpus = [_tokenize(d["text"]) for d in self.docs]
@@ -91,6 +133,7 @@ class VectorStore:
     def remove_by_parent(self, doc_id: str) -> None:
         self.docs = [d for d in self.docs if d["metadata"].get("parent_id") != doc_id]
         self._rebuild_bm25()
+        self._save_to_disk()
 
     def search(self, query: str, top_k: int = config.RAG_TOP_K,
                filter_types: Optional[List[str]] = None) -> List[Dict]:

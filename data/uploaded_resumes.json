@@ -1,0 +1,56 @@
+{
+  "95a44338-e9e3-418a-b1ac-0f5f0a67a06a": {
+    "filename": "resume.txt",
+    "text": "Software Engineer with experience in Python, FastAPI, and SQL.",
+    "skills": {
+      "skill": [],
+      "technology": [
+        "FastAPI"
+      ],
+      "language": [
+        "Python",
+        "SQL"
+      ],
+      "raw_text": "Software Engineer with experience in Python, FastAPI, and SQL."
+    }
+  },
+  "6145cefb-b555-4018-acd0-5f1e6271c34a": {
+    "filename": "Rajarshi_Saha_Test_Resume.pdf",
+    "text": "Rajarshi Saha\nSoftware Engineering Undergraduate (cid:127) AI/ML & Full-Stack Development\nChennai, India (cid:127) GitHub: Rajarshisaha10 (cid:127) B.Tech, VIT Chennai\nPROFILE\nSoftware Engineering undergraduate with hands-on experience building machine-learning pipelines, NLP applications,\nfull-stack web systems, and AI-powered prototypes. Strong interest in AI/ML engineering, NLP, backend development,\nand practical deployment. Comfortable turning an idea into a working prototype using Python, modern web frameworks,\nAPIs, databases, and ML libraries.\nTECHNICAL SKILLS\nLanguages Python, C/C++, JavaScript, HTML, CSS\nAI / ML Scikit-learn, XGBoost, NLP, Transformers, TF-IDF, Random Forest, Regression\nNLP NLTK, spaCy, Hugging Face Transformers, BioBERT\nBackend Flask, FastAPI, Django, Node.js\nFrontend React.js, Next.js, Tailwind CSS, Framer Motion, Three.js\nData Pandas, NumPy, SQLite, Supabase\nTools Git, GitHub, Docker, REST APIs, Jupyter\nSELECTED PROJECTS\nAI Hiring Assistant\n(cid:127) Built an AI-assisted recruitment workflow for resume parsing, skill extraction, candidate matching, role-based\nassessment, and decision support. Designed the system around NLP processing and structured candidate scoring.\nMedical AI Risk Pipeline\n(cid:127) Developed a structured clinical-data pipeline that normalizes laboratory reports, extracts patient features, maps test\nresults to clinical categories, and produces a LOW/MEDIUM/HIGH risk output. Designed the adapter to tolerate\ninconsistent input formats and OCR-style noise.\nVTOPC / Smart Campus Platform\n(cid:127) Developed a modern student platform concept integrating academic dashboards, attendance information, task\nmanagement, collaborative notes, roommate matching, and campus utilities using Flask, JavaScript,\nSupabase/Firebase, and real-time communication.\nRailway Traffic Control System\n(cid:127) Designed a decision-support prototype for railway section controllers to optimize train precedence and crossings.\nPlanned a FastAPI backend, React dashboard, railway timetable/track data, and OR-Tools CP-SAT optimization.\nF1 Lap-Time Prediction\n(cid:127) Built a machine-learning workflow using FastF1 race data and XGBoost regression to model lap-time behavior,\nincluding data cleaning, feature preparation, training, and evaluation.\nHouse Price Prediction\n(cid:127) Implemented regression workflows including preprocessing, feature scaling, Ridge Regression, cross-validation, and\ncomparison between a from-scratch implementation and scikit-learn.\nEXPERIENCE WITH AI / NLP\n(cid:127) Built chatbot and voice-assistant prototypes using intent handling, wake-word detection, speech recognition, and\ntext-to-speech.\n(cid:127) Worked with Hugging Face Transformers and pretrained language models for NLP experimentation.\n(cid:127) Implemented classical NLP pipelines using TF-IDF and CountVectorizer for text classification and\nrecommendation-style applications.\n(cid:127) Explored biomedical NLP with BioBERT-based named-entity recognition for clinical text processing.\nEDUCATION\nVIT Chennai \u2014 Bachelor of Technology, Computer Science / Software Engineering\nExpected graduation: 2029 (cid:127) Current CGPA: 8.1\nACHIEVEMENTS & ACTIVITIES\n(cid:127) Team ZeroSense \u2014 secured 2nd position in a VIT hackathon.\n(cid:127) Built and iterated on multiple academic, hackathon, AI/ML, and full-stack prototypes.\n(cid:127) Active interest in AI/ML engineering, NLP, software systems, sports technology, and product development.\nPURPOSE OF THIS RESUME\nThis resume is intentionally broad and project-heavy so it can be used as a realistic test document for resume parsing, information\nextraction, skill detection, candidate scoring, job matching, and NLP pipelines.",
+    "skills": {
+      "skill": [
+        "AI/ML",
+        "Artificial Intelligence",
+        "Backend Development",
+        "Frontend Development",
+        "Machine Learning",
+        "Natural Language Processing"
+      ],
+      "technology": [
+        "CSS",
+        "Django",
+        "Docker",
+        "FastAPI",
+        "Flask",
+        "HTML",
+        "Hugging Face",
+        "Next.js",
+        "Node.js",
+        "REST API",
+        "React",
+        "SQLite",
+        "Scikit-Learn",
+        "Tailwind CSS",
+        "TensorFlow",
+        "Transformer"
+      ],
+      "language": [
+        "C",
+        "C++",
+        "JavaScript",
+        "Python"
+      ],
+      "raw_text": "Rajarshi Saha\nSoftware Engineering Undergraduate (cid:127) AI/ML & Full-Stack Development\nChennai, India (cid:127) GitHub: Rajarshisaha10 (cid:127) B.Tech, VIT Chennai\nPROFILE\nSoftware Engineering undergraduate with hands-on experience building machine-learning pipelines, NLP applications,\nfull-stack web systems, and AI-powered prototypes. Strong interest in AI/ML engineering, NLP, backend development,\nand practical deployment. Comfortable turning an idea into a working prototype using Python, modern web frameworks,\nAPIs, databases, and ML libraries.\nTECHNICAL SKILLS\nLanguages Python, C/C++, JavaScript, HTML, CSS\nAI / ML Scikit-learn, XGBoost, NLP, Transformers, TF-IDF, Random Forest, Regression\nNLP NLTK, spaCy, Hugging Face Transformers, BioBERT\nBackend Flask, FastAPI, Django, Node.js\nFrontend React.js, Next.js, Tailwind CSS, Framer Motion, Three.js\nData Pandas, NumPy, SQLite, Supabase\nTools Git, GitHub, Docker, REST APIs, Jupyter\nSELECTED PROJECTS\nAI Hiring Assistant\n(cid:127) Built an AI-assisted recruitment workflow for resume parsing, skill extraction, candidate matching, role-based\nassessment, and decision support. Designed the system around NLP processing and structured candidate scoring.\nMedical AI Risk Pipeline\n(cid:127) Developed a structured clinical-data pipeline that normalizes laboratory reports, extracts patient features, maps test\nresults to clinical categories, and produces a LOW/MEDIUM/HIGH risk output. Designed the adapter to tolerate\ninconsistent input formats and OCR-style noise.\nVTOPC / Smart Campus Platform\n(cid:127) Developed a modern student platform concept integrating academic dashboards, attendance information, task\nmanagement, collaborative notes, roommate matching, and campus utilities using Flask, JavaScript,\nSupabase/Firebase, and real-time communication.\nRailway Traffic Control System\n(cid:127) Designed a decision-support prototype for railway section controllers to optimize train precedence and crossings.\nPlanned a FastAPI backend, React dashboard, railway timetable/track data, and OR-Tools CP-SAT optimization.\nF1 Lap-Time Prediction\n(cid:127) Built a machine-learning workflow using FastF1 race data and XGBoost regression to model lap-time behavior,\nincluding data cleaning, feature preparation, training, and evaluation.\nHouse Price Prediction\n(cid:127) Implemented regression workflows including preprocessing, feature scaling, Ridge Regression, cross-validation, and\ncomparison between a from-scratch implementation and scikit-learn.\nEXPERIENCE WITH AI / NLP\n(cid:127) Built chatbot and voice-assistant prototypes using intent handling, wake-word detection, speech recognition, and\ntext-to-speech.\n(cid:127) Worked with Hugging Face Transformers and pretrained language models for NLP experimentation.\n(cid:127) Implemented classical NLP pipelines using TF-IDF and CountVectorizer for text classification and\nrecommendation-style applications.\n(cid:127) Explored biomedical NLP with BioBERT-based named-entity recognition for clinical text processing.\nEDUCATION\nVIT Chennai \u2014 Bachelor of Technology, Computer Science / Software Engineering\nExpected graduation: 2029 (cid:127) Current CGPA: 8.1\nACHIEVEMENTS & ACTIVITIES\n(cid:127) Team ZeroSense \u2014 secured 2nd position in a VIT hackathon.\n(cid:127) Built and iterated on multiple academic, hackathon, AI/ML, and full-stack prototypes.\n(cid:127) Active interest in AI/ML engineering, NLP, software systems, sports technology, and product development.\nPURPOSE OF THIS RESUME\nThis resume is intentionally broad and project-heavy so it can be used as a realistic test document for resume parsing, information\nextraction, skill detection, candidate scoring, job matching, and NLP pipelines."
+    }
+  }
+}

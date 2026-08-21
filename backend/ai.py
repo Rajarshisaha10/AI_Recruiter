@@ -1,4 +1,3 @@
-"""LangChain model, embedding, and chat-history utilities."""
 import json
 from typing import Dict, List, Optional
 
@@ -32,7 +31,20 @@ def get_embedding_model(model: Optional[str] = None) -> OllamaEmbeddings:
     return OllamaEmbeddings(model=model or config.EMBED_MODEL, base_url=config.OLLAMA_HOST)
 
 
+def is_ollama_alive(timeout: float = 1.0) -> bool:
+    try:
+        r = requests.get(f"{config.OLLAMA_HOST}/api/tags", timeout=timeout)
+        return r.status_code == 200
+    except Exception:
+        return False
+
+
 def invoke_chain(chain, payload: dict, fallback_message: Optional[str] = None):
+    if not is_ollama_alive():
+        raise OllamaError(
+            f"Could not reach Ollama at {config.OLLAMA_HOST}. "
+            f"Start Ollama and pull `{config.CHAT_MODEL}` / `{config.EMBED_MODEL}`."
+        )
     try:
         return chain.invoke(payload)
     except Exception as e:
@@ -56,6 +68,8 @@ def make_json_chain(system: str, human: str, temperature: float = 0.2):
 
 
 def embed(text: str, model: Optional[str] = None) -> List[float]:
+    if not is_ollama_alive():
+        return []
     embed_model = model or config.EMBED_MODEL
     try:
         return get_embedding_model(model=embed_model).embed_query(text)

@@ -1,5 +1,7 @@
+import json
 import uuid
 from pathlib import Path
+from typing import Dict
 from fastapi import FastAPI, UploadFile, File, HTTPException, Form
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
@@ -20,21 +22,92 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# ---------------------------------------------------------------------------
-# In-memory "database" — swap for real persistence if you take this further
-# ---------------------------------------------------------------------------
-JOBS: dict = {}
-RESUMES: dict = {}
+DATA_DIR = Path(__file__).resolve().parent.parent / "data"
+RESUMES_FILE = DATA_DIR / "uploaded_resumes.json"
+JOBS_FILE = DATA_DIR / "jobs_store.json"
+SAMPLES_FILE = DATA_DIR / "sample_jobs.json"
+
+JOBS: Dict[str, dict] = {}
+RESUMES: Dict[str, dict] = {}
+
+
+def _save_resumes():
+    try:
+        DATA_DIR.mkdir(parents=True, exist_ok=True)
+        with open(RESUMES_FILE, "w", encoding="utf-8") as f:
+            json.dump(RESUMES, f, indent=2)
+    except Exception as e:
+        print(f"Error saving resumes: {e}")
+
+
+def _save_jobs():
+    try:
+        DATA_DIR.mkdir(parents=True, exist_ok=True)
+        with open(JOBS_FILE, "w", encoding="utf-8") as f:
+            json.dump(JOBS, f, indent=2)
+    except Exception as e:
+        print(f"Error saving jobs: {e}")
+
+
+def _init_storage():
+    """Load persisted resumes and jobs, or seed sample jobs with stable IDs."""
+    global JOBS, RESUMES
+
+    # 1. Load saved jobs
+    if JOBS_FILE.exists():
+        try:
+            with open(JOBS_FILE, "r", encoding="utf-8") as f:
+                JOBS = json.load(f)
+            for jid, jdata in JOBS.items():
+                rag.index_document(jdata["description"], "job", jdata["title"], doc_id=jid)
+        except Exception as e:
+            print(f"Error loading jobs from disk: {e}")
+
+    # 2. If no jobs exist, seed sample jobs with stable deterministic IDs
+    if not JOBS and SAMPLES_FILE.exists():
+        try:
+            with open(SAMPLES_FILE, "r", encoding="utf-8") as f:
+                samples = json.load(f)
+            for i, s in enumerate(samples):
+                stable_id = f"sample-job-{i+1}"
+                item = {
+                    "id": stable_id,
+                    "title": s["title"],
+                    "description": s["description"],
+                    "required_skills": s.get("required_skills", []),
+                }
+                JOBS[stable_id] = item
+                rag.index_document(item["description"], "job", item["title"], doc_id=stable_id)
+            _save_jobs()
+        except Exception as e:
+            print(f"Error seeding sample jobs: {e}")
+
+    # 3. Load saved resumes
+    if RESUMES_FILE.exists():
+        try:
+            with open(RESUMES_FILE, "r", encoding="utf-8") as f:
+                RESUMES = json.load(f)
+            for rid, rdata in RESUMES.items():
+                rag.index_document(rdata["text"], "resume", rdata["filename"], doc_id=rid)
+        except Exception as e:
+            print(f"Error loading resumes from disk: {e}")
+
+
+_init_storage()
 
 
 @app.get("/health")
 def health():
-    return {"status": "ok"}
+    ollama_ok = ai.is_ollama_alive(timeout=1.0)
+    return {
+        "status": "ok",
+        "ollama": ollama_ok,
+        "chat_model": ai.config.CHAT_MODEL,
+        "embed_model": ai.config.EMBED_MODEL,
+    }
 
 
-# ---------------------------------------------------------------------------
 # Part 1 - Extraction
-# ---------------------------------------------------------------------------
 @app.post("/api/extract", response_model=ExtractResponse)
 def extract_endpoint(req: ExtractRequest):
     if not req.text.strip():
@@ -43,9 +116,7 @@ def extract_endpoint(req: ExtractRequest):
     return result
 
 
-# ---------------------------------------------------------------------------
 # Part 2 - Matching
-# ---------------------------------------------------------------------------
 @app.post("/api/resume/upload")
 async def upload_resume(file: UploadFile = File(...)):
     content = await file.read()
@@ -61,6 +132,7 @@ async def upload_resume(file: UploadFile = File(...)):
     roles = matching.suggest_roles(skills_payload)
 
     RESUMES[resume_id] = {"filename": file.filename, "text": text, "skills": skills_payload}
+    _save_resumes()
     rag.index_document(text, "resume", file.filename, doc_id=resume_id)
 
     return {
@@ -82,41 +154,22 @@ def create_job(job: JobPosting):
     job_data = job.dict()
     job_data["id"] = job_id
     JOBS[job_id] = job_data
+    _save_jobs()
     rag.index_document(job.description, "job", job.title, doc_id=job_id)
     return job_data
 
 
 @app.get("/api/jobs")
 def list_jobs():
+    if not JOBS:
+        _init_storage()
     return list(JOBS.values())
 
 
 @app.post("/api/jobs/load-samples")
 def load_sample_jobs():
-    import json
-    samples_path = Path(__file__).resolve().parent.parent / "data" / "sample_jobs.json"
-    if not samples_path.exists():
-        raise HTTPException(404, "Sample jobs file not found")
-    
-    with open(samples_path, "r", encoding="utf-8") as f:
-        jobs = json.load(f)
-        
-    loaded_jobs = []
-    for job_data in jobs:
-        # Generate new UUID for each loaded job
-        job_id = str(uuid.uuid4())
-        job_item = {
-            "id": job_id,
-            "title": job_data["title"],
-            "description": job_data["description"],
-            "required_skills": job_data.get("required_skills", [])
-        }
-        JOBS[job_id] = job_item
-        rag.index_document(job_item["description"], "job", job_item["title"], doc_id=job_id)
-        loaded_jobs.append(job_item)
-        
-    return loaded_jobs
-
+    _init_storage()
+    return list(JOBS.values())
 
 
 @app.put("/api/jobs/{job_id}")
@@ -126,6 +179,7 @@ def update_job(job_id: str, job: JobPosting):
     job_data = job.dict()
     job_data["id"] = job_id
     JOBS[job_id] = job_data
+    _save_jobs()
     # Re-index: remove old chunks first, then add updated ones
     rag.store.remove_by_parent(job_id)
     rag.index_document(job.description, "job", job.title, doc_id=job_id)
@@ -137,10 +191,10 @@ def delete_job(job_id: str):
     if job_id not in JOBS:
         raise HTTPException(404, "job_id not found")
     del JOBS[job_id]
+    _save_jobs()
     # Remove from RAG store
     rag.store.remove_by_parent(job_id)
     return {"message": "Job deleted successfully"}
-
 
 
 @app.post("/api/match", response_model=MatchResponse)
@@ -151,7 +205,7 @@ def match_endpoint(req: MatchRequest):
     if req.job_id:
         job = JOBS.get(req.job_id)
         if not job:
-            raise HTTPException(404, "job_id not found")
+            raise HTTPException(404, "job_id not found. Please select a valid job.")
         job_description = job["description"]
         required_skills = job.get("required_skills", [])
 
@@ -166,15 +220,16 @@ def match_endpoint(req: MatchRequest):
 def match_by_resume_id(resume_id: str = Form(...), job_id: str = Form(...)):
     resume = RESUMES.get(resume_id)
     job = JOBS.get(job_id)
-    if not resume or not job:
-        raise HTTPException(404, "resume_id or job_id not found")
+    if not resume:
+        raise HTTPException(404, "Resume not found. Please re-upload or select the candidate again.")
+    if not job:
+        raise HTTPException(404, "Job posting not found. Please re-select the job role.")
+
     result = matching.match_candidate(resume["text"], job["description"], job.get("required_skills", []))
     return result
 
 
-# ---------------------------------------------------------------------------
 # Part 3 - RAG Recruiter
-# ---------------------------------------------------------------------------
 @app.post("/api/rag/chat", response_model=ChatResponse)
 def rag_chat(req: ChatRequest):
     if not req.message.strip():
@@ -194,9 +249,7 @@ def index_status():
     return {"chunks_indexed": len(rag.store.docs)}
 
 
-# ---------------------------------------------------------------------------
 # Frontend (static files)
-# ---------------------------------------------------------------------------
 FRONTEND_DIR = Path(__file__).resolve().parent.parent / "frontend"
 app.mount("/static", StaticFiles(directory=str(FRONTEND_DIR)), name="static")
 

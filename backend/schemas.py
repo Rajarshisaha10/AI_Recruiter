@@ -1,5 +1,5 @@
 from pydantic import BaseModel, Field
-from typing import List, Optional
+from typing import Dict, List, Optional
 
 
 class ExtractRequest(BaseModel):
@@ -32,6 +32,8 @@ class MatchResponse(BaseModel):
     semantic_score: float
     matched_skills: List[str]
     missing_skills: List[str]
+    domain_skills: Optional[Dict[str, List[str]]] = None
+    candidate_skills: Optional[List[str]] = None
     suggested_roles: List[str]
     reasoning: str
 

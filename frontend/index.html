@@ -5,8 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>Hire // Desk — AI Recruitment Assistant</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Courier+Prime:wght@400;700&family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/static/style.css" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="/static/style.css">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
 </head>
 <body>
 
@@ -21,7 +22,7 @@
     <button class="tab" data-tab="chat">03 — RAG Recruiter</button>
     <button class="tab" data-tab="jobs">Job Board</button>
   </nav>
-  <div class="status" id="ollama-status">● checking local model…</div>
+  <div class="status" id="ollama-status">checking local model…</div>
 </header>
 
 <main>
@@ -29,7 +30,7 @@
   <!-- ============= PART 1: EXTRACT ============= -->
   <section class="panel active" id="panel-extract">
     <div class="panel-head">
-      <h1>Extraction</h1>
+      <h1 data-tab="FILE 01">Extraction</h1>
       <p>Describe experience the way a candidate actually talks. No structured resume needed.</p>
     </div>
 
@@ -55,7 +56,7 @@
   <!-- ============= PART 2: MATCH ============= -->
   <section class="panel" id="panel-match">
     <div class="panel-head">
-      <h1>Matching</h1>
+      <h1 data-tab="FILE 02">Matching</h1>
       <p>Upload a resume, pick a role, get a scored assessment.</p>
     </div>
 
@@ -88,7 +89,7 @@
   <!-- ============= PART 3: RAG CHAT ============= -->
   <section class="panel" id="panel-chat">
     <div class="panel-head">
-      <h1>RAG Recruiter</h1>
+      <h1 data-tab="FILE 03">RAG Recruiter</h1>
       <p>Ask questions about indexed resumes and job postings. Grounded, with reasoning.</p>
     </div>
 
@@ -117,13 +118,13 @@
   <!-- ============= JOB BOARD ============= -->
   <section class="panel" id="panel-jobs">
     <div class="panel-head">
-      <h1>Job Board</h1>
+      <h1 data-tab="FILE 04">Job Board</h1>
       <p>Add postings so candidates can be matched and retrieved against them.</p>
     </div>
 
     <div class="card two-col">
       <div>
-        <div id="job-form-title-indicator" style="display: none; font-size: 12.5px; color: var(--teal); font-family: var(--font-mono); font-weight: 700; margin-bottom: 12px; letter-spacing: 0.5px;">✏️ EDITING JOB ROLE</div>
+        <div id="job-form-title-indicator" style="display: none; font-size: 12.5px; color: var(--primary); font-family: var(--font-mono); font-weight: 700; margin-bottom: 12px; letter-spacing: 0.5px;">✏️ EDITING JOB ROLE</div>
         <label class="field-label" for="job-title">Title</label>
         <input id="job-title" type="text" placeholder="e.g. Machine Learning Engineer" />
         <label class="field-label" for="job-desc">Description</label>
@@ -132,9 +133,8 @@
         <input id="job-skills" type="text" placeholder="python, cnn, ai/ml" />
         <div class="job-form-actions" style="margin-top: 14px; display: flex; gap: 10px; flex-wrap: wrap;">
           <button class="btn stamp-btn" id="job-add-btn" style="margin-top: 0;">Add posting →</button>
-          <button class="btn" id="job-load-samples-btn" style="margin-top: 0; background-color: var(--teal); color: var(--paper-light);">Load Sample Jobs 📋</button>
-          <button class="btn stamp-btn" id="job-save-btn" style="margin-top: 0; display: none; background-color: var(--teal);">Save changes ✓</button>
-          <button class="btn" id="job-cancel-btn" style="margin-top: 0; display: none; background-color: var(--ink-soft); color: var(--paper-light);">Cancel</button>
+          <button class="btn stamp-btn" id="job-save-btn" style="margin-top: 0; display: none; background-color: var(--success); box-shadow: 0 4px 12px rgba(16, 185, 129, 0.25);">Save changes ✓</button>
+          <button class="btn" id="job-cancel-btn" style="margin-top: 0; display: none; background-color: var(--surface-2); color: var(--text-muted); border: 1px solid var(--border-lit);">Cancel</button>
         </div>
       </div>
       <div>

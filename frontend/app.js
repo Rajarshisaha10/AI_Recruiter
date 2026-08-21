@@ -12,19 +12,31 @@ document.querySelectorAll(".tab").forEach(tab => {
   });
 });
 
-// ---------------------------------------------------------------------
-// Health / status
-// ---------------------------------------------------------------------
 async function checkHealth() {
   const el = document.getElementById("ollama-status");
+  if (!el) return;
   try {
     const res = await fetch(`${API}/health`);
-    if (res.ok) { el.textContent = "● backend online"; el.classList.remove("offline"); }
+    if (res.ok) {
+      const data = await res.json();
+      if (data.ollama) {
+        el.textContent = `● ${data.chat_model || "local model"} ready`;
+        el.className = "status online";
+      } else {
+        el.textContent = "● ollama offline (start ollama)";
+        el.className = "status warning";
+      }
+    } else {
+      el.textContent = "● backend unreachable";
+      el.className = "status offline";
+    }
   } catch {
-    el.textContent = "● backend unreachable"; el.classList.add("offline");
+    el.textContent = "● backend offline";
+    el.className = "status offline";
   }
 }
 checkHealth();
+setInterval(checkHealth, 3500);
 
 // ---------------------------------------------------------------------
 // Part 1: Extraction
@@ -63,11 +75,89 @@ function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
 
+function formatMarkdown(text) {
+  if (!text) return "";
+  let clean = escapeHtml(text);
+  // Bold **text**
+  clean = clean.replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>");
+  // Lists
+  clean = clean.replace(/\n\s*-\s+(.*?)(?=\n|$)/g, "<li>$1</li>");
+  clean = clean.replace(/(<li>.*<\/li>)/gs, "<ul>$1</ul>");
+  // Paragraphs
+  clean = clean.split("\n\n").map(p => {
+    if (p.startsWith("<ul>") || p.startsWith("<strong>")) return `<p>${p}</p>`;
+    return `<p>${p.replace(/\n/g, "<br/>")}</p>`;
+  }).join("");
+  return clean;
+}
+
 // ---------------------------------------------------------------------
 // Part 2: Resume upload + matching
 // ---------------------------------------------------------------------
-const resumeSelects = () => [document.getElementById("match-resume-select"), document.getElementById("chat-resume-select")];
-const jobSelects = () => [document.getElementById("match-job-select"), document.getElementById("chat-job-select")];
+let RESUMES_MAP = {};
+
+function renderResumes() {
+  const matchResumeSelect = document.getElementById("match-resume-select");
+  const chatResumeSelect = document.getElementById("chat-resume-select");
+  const currentMatchVal = matchResumeSelect.value;
+  const currentChatVal = chatResumeSelect.value;
+
+  const resumes = Object.values(RESUMES_MAP);
+
+  matchResumeSelect.innerHTML = "";
+  const matchPlaceholder = document.createElement("option");
+  matchPlaceholder.value = "";
+  matchPlaceholder.textContent = resumes.length === 0 ? "— upload a resume above —" : "— select a candidate —";
+  matchResumeSelect.appendChild(matchPlaceholder);
+
+  chatResumeSelect.innerHTML = "";
+  const chatPlaceholder = document.createElement("option");
+  chatPlaceholder.value = "";
+  chatPlaceholder.textContent = "any";
+  chatResumeSelect.appendChild(chatPlaceholder);
+
+  resumes.forEach(r => {
+    const opt1 = document.createElement("option");
+    opt1.value = r.resume_id;
+    opt1.textContent = r.filename;
+    matchResumeSelect.appendChild(opt1);
+
+    const opt2 = document.createElement("option");
+    opt2.value = r.resume_id;
+    opt2.textContent = r.filename;
+    chatResumeSelect.appendChild(opt2);
+  });
+
+  if (resumes.some(r => r.resume_id === currentMatchVal)) {
+    matchResumeSelect.value = currentMatchVal;
+  } else if (resumes.length > 0) {
+    matchResumeSelect.value = resumes[resumes.length - 1].resume_id;
+  }
+
+  if (resumes.some(r => r.resume_id === currentChatVal)) {
+    chatResumeSelect.value = currentChatVal;
+  }
+}
+
+async function loadExistingResumes() {
+  try {
+    const res = await fetch(`${API}/api/resumes`);
+    const list = await res.json();
+    RESUMES_MAP = {};
+    const listEl = document.getElementById("resume-list");
+    listEl.innerHTML = "";
+    list.forEach(r => {
+      RESUMES_MAP[r.resume_id] = r;
+      const chip = document.createElement("span");
+      chip.className = "chip";
+      chip.textContent = `✓ ${r.filename}`;
+      listEl.appendChild(chip);
+    });
+    renderResumes();
+  } catch (err) {
+    console.error("Error loading resumes:", err);
+  }
+}
 
 document.getElementById("browse-btn").addEventListener("click", () => document.getElementById("resume-file").click());
 document.getElementById("resume-file").addEventListener("change", e => { if (e.target.files[0]) uploadResume(e.target.files[0]); });
@@ -91,12 +181,8 @@ async function uploadResume(file) {
     const data = await res.json();
     if (!res.ok) throw new Error(data.detail || "upload failed");
     chip.textContent = `✓ ${file.name}`;
-    resumeSelects().forEach(sel => {
-      const opt = document.createElement("option");
-      opt.value = data.resume_id;
-      opt.textContent = file.name;
-      sel.appendChild(opt);
-    });
+    RESUMES_MAP[data.resume_id] = { resume_id: data.resume_id, filename: file.name, skills: data.extracted };
+    renderResumes();
   } catch (e) {
     chip.textContent = `✗ ${file.name} — ${e.message}`;
   }
@@ -112,7 +198,7 @@ async function runMatch() {
     resultEl.innerHTML = `<p class="empty-hint">Pick both a candidate and a job posting.</p>`;
     return;
   }
-  resultEl.innerHTML = `<p class="empty-hint">Scoring…</p>`;
+  resultEl.innerHTML = `<p class="empty-hint">Scoring and analyzing domain alignment…</p>`;
 
   const form = new FormData();
   form.append("resume_id", resumeId);
@@ -121,32 +207,77 @@ async function runMatch() {
   try {
     const res = await fetch(`${API}/api/match/by-resume-id`, { method: "POST", body: form });
     const data = await res.json();
-    if (!res.ok) throw new Error(data.detail || "match failed");
+    if (!res.ok) {
+      if (res.status === 404) {
+        await loadExistingResumes();
+        await loadExistingJobs();
+      }
+      throw new Error(data.detail || "Match failed");
+    }
     renderMatch(resultEl, data);
   } catch (e) {
-    resultEl.innerHTML = `<p class="empty-hint">Error: ${e.message}</p>`;
+    resultEl.innerHTML = `<p class="empty-hint" style="color: var(--accent);">⚠️ ${e.message}</p>`;
   }
 }
 
 function renderMatch(el, data) {
   const pct = Math.round(data.overall_score * 100);
+
+  // Candidate Domain Skills Section
+  let domainSkillsHtml = "";
+  if (data.domain_skills && Object.keys(data.domain_skills).length > 0) {
+    const domainIcons = {
+      "AI / Machine Learning": "🧠",
+      "Web & Backend": "🌐",
+      "Frontend & Mobile": "🎨",
+      "Cloud & DevOps": "☁️",
+      "Data & Databases": "🗄️",
+      "Programming Languages": "💻",
+      "Tools & Methodologies": "🛠️",
+    };
+    let groups = "";
+    for (const [dom, skills] of Object.entries(data.domain_skills)) {
+      if (!skills || skills.length === 0) continue;
+      const icon = domainIcons[dom] || "🏷️";
+      groups += `
+        <div class="domain-chip-group">
+          <span class="domain-chip-label">${icon} ${escapeHtml(dom)}:</span>
+          <div class="domain-chips-list">
+            ${skills.map(s => `<span class="tag domain-tag sm">${escapeHtml(s)}</span>`).join("")}
+          </div>
+        </div>
+      `;
+    }
+    if (groups) {
+      domainSkillsHtml = `
+        <div class="result-block">
+          <h3>Candidate Skills by Domain</h3>
+          <div class="domain-chips-container">${groups}</div>
+        </div>
+      `;
+    }
+  }
+
+  const reasoningHtml = formatMarkdown(data.reasoning);
+
   el.innerHTML = `
     <div class="stamp-score"><span class="pct">${pct}%</span></div>
     <div class="result-block">
-      <h3>Suggested roles</h3>
+      <h3>Suggested Roles</h3>
       <div class="tag-output">${(data.suggested_roles || []).map(r => `<span class="tag skill">${escapeHtml(r)}</span>`).join("") || "<span class='empty-hint'>none</span>"}</div>
     </div>
+    ${domainSkillsHtml}
     <div class="result-block">
-      <h3>Matched skills (${data.matched_skills.length})</h3>
-      <div class="tag-output">${data.matched_skills.map(s => `<span class="tag technology">${escapeHtml(s)}</span>`).join("") || "<span class='empty-hint'>none</span>"}</div>
+      <h3>Matched Skills (${data.matched_skills.length})</h3>
+      <div class="tag-output">${data.matched_skills.map(s => `<span class="tag technology matched-pill">✓ ${escapeHtml(s)}</span>`).join("") || "<span class='empty-hint'>none</span>"}</div>
     </div>
     <div class="result-block">
-      <h3>Missing skills (${data.missing_skills.length})</h3>
-      <div class="tag-output">${data.missing_skills.map(s => `<span class="tag language">${escapeHtml(s)}</span>`).join("") || "<span class='empty-hint'>none</span>"}</div>
+      <h3>Missing Skills (${data.missing_skills.length})</h3>
+      <div class="tag-output">${data.missing_skills.map(s => `<span class="tag language missing-pill">✕ ${escapeHtml(s)}</span>`).join("") || "<span class='empty-hint'>none</span>"}</div>
     </div>
     <div class="result-block">
-      <h3>Reasoning</h3>
-      <p>${escapeHtml(data.reasoning)}</p>
+      <h3>Evaluation &amp; Reasoning</h3>
+      <div class="reasoning-card">${reasoningHtml}</div>
     </div>
   `;
 }
@@ -305,7 +436,6 @@ function startEditJob(jobId) {
   document.getElementById("job-form-title-indicator").style.display = "block";
   document.getElementById("job-form-title-indicator").textContent = `✏️ EDITING JOB: ${job.title}`;
   document.getElementById("job-add-btn").style.display = "none";
-  document.getElementById("job-load-samples-btn").style.display = "none";
   document.getElementById("job-save-btn").style.display = "block";
   document.getElementById("job-cancel-btn").style.display = "block";
   
@@ -322,26 +452,11 @@ function cancelEditJob() {
   
   document.getElementById("job-form-title-indicator").style.display = "none";
   document.getElementById("job-add-btn").style.display = "block";
-  document.getElementById("job-load-samples-btn").style.display = "block";
   document.getElementById("job-save-btn").style.display = "none";
   document.getElementById("job-cancel-btn").style.display = "none";
 }
 
 document.getElementById("job-cancel-btn").addEventListener("click", cancelEditJob);
-
-document.getElementById("job-load-samples-btn").addEventListener("click", async () => {
-  try {
-    const res = await fetch(`${API}/api/jobs/load-samples`, { method: "POST" });
-    if (!res.ok) throw new Error("Failed to load sample jobs");
-    const data = await res.json();
-    data.forEach(job => {
-      JOBS_MAP[job.id] = job;
-    });
-    renderJobs();
-  } catch (err) {
-    alert("Error loading sample jobs: " + err.message);
-  }
-});
 
 async function deleteJob(jobId) {
   if (!confirm("Are you sure you want to delete this job posting? This will remove it from all matching screens and RAG memory.")) return;
@@ -377,6 +492,7 @@ async function loadExistingJobs() {
   }
 }
 loadExistingJobs();
+loadExistingResumes();
 
 // ---------------------------------------------------------------------
 // Part 3: RAG Chat (+ stretch goals: memory, voice in/out, multilingual)
