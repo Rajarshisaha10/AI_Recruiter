@@ -59,7 +59,11 @@ def _init_storage():
             with open(JOBS_FILE, "r", encoding="utf-8") as f:
                 JOBS = json.load(f)
             for jid, jdata in JOBS.items():
-                rag.index_document(jdata["description"], "job", jdata["title"], doc_id=jid)
+                job_doc = resume_parser.load_text_document(
+                    jdata["description"],
+                    {"title": jdata["title"], "type": "job", "id": jid},
+                )
+                rag.index_document(job_doc, "job", jdata["title"], doc_id=jid)
         except Exception as e:
             print(f"Error loading jobs from disk: {e}")
 
@@ -77,7 +81,16 @@ def _init_storage():
                     "required_skills": s.get("required_skills", []),
                 }
                 JOBS[stable_id] = item
-                rag.index_document(item["description"], "job", item["title"], doc_id=stable_id)
+                job_doc = resume_parser.load_text_document(
+                    item["description"],
+                    {
+                        "title": item["title"],
+                        "type": "job",
+                        "id": stable_id,
+                        "required_skills": item["required_skills"],
+                    },
+                )
+                rag.index_document(job_doc, "job", item["title"], doc_id=stable_id)
             _save_jobs()
         except Exception as e:
             print(f"Error seeding sample jobs: {e}")
@@ -88,7 +101,11 @@ def _init_storage():
             with open(RESUMES_FILE, "r", encoding="utf-8") as f:
                 RESUMES = json.load(f)
             for rid, rdata in RESUMES.items():
-                rag.index_document(rdata["text"], "resume", rdata["filename"], doc_id=rid)
+                resume_doc = resume_parser.load_text_document(
+                    rdata["text"],
+                    {"filename": rdata["filename"], "type": "resume", "id": rid},
+                )
+                rag.index_document(resume_doc, "resume", rdata["filename"], doc_id=rid)
         except Exception as e:
             print(f"Error loading resumes from disk: {e}")
 
@@ -121,7 +138,9 @@ def extract_endpoint(req: ExtractRequest):
 async def upload_resume(file: UploadFile = File(...)):
     content = await file.read()
     try:
-        text = resume_parser.parse_resume(file.filename, content)
+        # Load the uploaded file into LangChain's Document data structure
+        resume_doc = resume_parser.load_resume_document(file.filename, content)
+        text = resume_doc.page_content
     except Exception as e:
         raise HTTPException(400, f"Could not parse file: {e}")
     if not text.strip():
@@ -133,7 +152,7 @@ async def upload_resume(file: UploadFile = File(...)):
 
     RESUMES[resume_id] = {"filename": file.filename, "text": text, "skills": skills_payload}
     _save_resumes()
-    rag.index_document(text, "resume", file.filename, doc_id=resume_id)
+    rag.index_document(resume_doc, "resume", file.filename, doc_id=resume_id)
 
     return {
         "resume_id": resume_id,
@@ -155,7 +174,11 @@ def create_job(job: JobPosting):
     job_data["id"] = job_id
     JOBS[job_id] = job_data
     _save_jobs()
-    rag.index_document(job.description, "job", job.title, doc_id=job_id)
+    job_doc = resume_parser.load_text_document(
+        job.description,
+        {"title": job.title, "type": "job", "id": job_id, "required_skills": job.required_skills},
+    )
+    rag.index_document(job_doc, "job", job.title, doc_id=job_id)
     return job_data
 
 
@@ -182,7 +205,11 @@ def update_job(job_id: str, job: JobPosting):
     _save_jobs()
     # Re-index: remove old chunks first, then add updated ones
     rag.store.remove_by_parent(job_id)
-    rag.index_document(job.description, "job", job.title, doc_id=job_id)
+    job_doc = resume_parser.load_text_document(
+        job.description,
+        {"title": job.title, "type": "job", "id": job_id, "required_skills": job.required_skills},
+    )
+    rag.index_document(job_doc, "job", job.title, doc_id=job_id)
     return job_data
 
 

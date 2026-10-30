@@ -1,4 +1,4 @@
-# Hire Desk - AI Recruitment Assistant
+km# Hire Desk - AI Recruitment Assistant
 
 An AI recruitment assistant built with FastAPI, spaCy, LangChain, and local
 Ollama models. It extracts skills from conversational text and resumes, matches
@@ -37,6 +37,14 @@ ollama serve
 
 Create the Python environment and install dependencies:
 
+Using `uv` (recommended):
+
+```bash
+uv sync
+```
+
+Or using standard `pip`:
+
 ```bash
 python -m venv venv
 venv\Scripts\activate
@@ -46,6 +54,10 @@ pip install -r requirements.txt
 Run the app:
 
 ```bash
+# With uv
+uv run uvicorn backend.main:app --reload --port 8000
+
+# Or with activated venv
 uvicorn backend.main:app --reload --port 8000
 ```
 
@@ -94,6 +106,8 @@ The RAG chain is wrapped with `RunnableWithMessageHistory`, so each chat
 request automatically receives prior messages and records the latest
 user/assistant turn.
 
+`backend/resume_parser.py` loads resumes (PDF, DOCX, TXT) directly into LangChain `Document` objects (`langchain_core.documents.Document`), extracting per-page or combined content along with structured metadata.
+
 Simplified backend map:
 
 ```text
@@ -103,7 +117,7 @@ backend/extraction.py      spaCy skill extraction
 backend/matching.py        resume-job scoring and reasoning
 backend/rag.py             document indexing, retrieval, chat chain
 backend/main.py            FastAPI routes
-backend/resume_parser.py   PDF/DOCX/TXT parsing
+backend/resume_parser.py   LangChain Document text loading (PDF/DOCX/TXT)
 backend/schemas.py         request/response models
 ```
 

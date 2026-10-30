@@ -1,7 +1,7 @@
+import math
 import re
 import uuid
-import math
-from typing import List, Dict, Optional
+from typing import Dict, List, Optional, Union
 
 from langchain_core.documents import Document
 from langchain_core.output_parsers import StrOutputParser
@@ -105,23 +105,38 @@ class VectorStore:
         except Exception as e:
             print(f"Error loading vector store from disk: {e}")
 
-    def add_document(self, doc_id: str, text: str, metadata: dict) -> None:
+    def add_document(
+        self,
+        doc_id: str,
+        document_or_text: Union[Document, str],
+        metadata: Optional[Dict] = None,
+    ) -> None:
         # Avoid duplicate indexing if parent_id already exists in store
         if any(d["metadata"].get("parent_id") == doc_id for d in self.docs):
             return
+
+        if isinstance(document_or_text, Document):
+            text = document_or_text.page_content
+            combined_meta = {**document_or_text.metadata, **(metadata or {})}
+        else:
+            text = str(document_or_text)
+            combined_meta = metadata or {}
 
         for i, chunk in enumerate(_chunk_text(text)):
             try:
                 emb = ai.embed(chunk)
             except ai.OllamaError:
                 emb = []
-            doc = Document(page_content=chunk, metadata={**metadata, "parent_id": doc_id})
+            chunk_doc = Document(
+                page_content=chunk,
+                metadata={**combined_meta, "parent_id": doc_id, "chunk_index": i},
+            )
             self.docs.append({
                 "id": f"{doc_id}::chunk{i}",
-                "document": doc,
-                "text": doc.page_content,
+                "document": chunk_doc,
+                "text": chunk_doc.page_content,
                 "embedding": emb,
-                "metadata": doc.metadata,
+                "metadata": chunk_doc.metadata,
             })
         self._rebuild_bm25()
         self._save_to_disk()
@@ -193,10 +208,20 @@ _rag_chain_with_history = RunnableWithMessageHistory(
 )
 
 
-def index_document(text: str, doc_type: str, title: str, doc_id: Optional[str] = None) -> str:
-    """doc_type: 'resume' or 'job'"""
+def index_document(
+    document_or_text: Union[Document, str],
+    doc_type: str,
+    title: str,
+    doc_id: Optional[str] = None,
+    metadata: Optional[Dict] = None,
+) -> str:
+    """Index a LangChain Document or raw text into the hybrid retrieval store.
+
+    doc_type: 'resume' or 'job'
+    """
     doc_id = doc_id or str(uuid.uuid4())
-    store.add_document(doc_id, text, {"type": doc_type, "title": title})
+    extra_meta = {"type": doc_type, "title": title, **(metadata or {})}
+    store.add_document(doc_id, document_or_text, extra_meta)
     return doc_id
 
 
